@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UMLforge — AI-Based UML Diagram Generator</title>
+<link rel="stylesheet" href="style.css">
+<script src="script.js" defer></script>
+</head>
+<body>
+
+<header>
+  <div class="logo"><div class="logo-icon">◈</div>UML<span>forge</span></div>
+  <div class="header-steps">
+    <div class="step-pill active" id="pill1" onclick="goToStep(1)" data-tip="Upload or paste SRS document">1 · Input</div>
+    <div class="step-pill locked" id="pill2" onclick="goToStep(2)" data-tip="Syntax, semantics and entities">2 · Analyze</div>
+    <div class="step-pill locked" id="pill3" onclick="goToStep(3)" data-tip="UML diagram, PlantUML and XML">3 · Generate</div>
+    <div class="step-pill locked" id="pill4" onclick="goToStep(4)" data-tip="Human-in-the-loop corrections">4 · Refine</div>
+  </div>
+</header>
+
+<main>
+  <div class="left-panel">
+    <div class="panel-title">SRS Document Input</div>
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+      <div style="font-size:2.2rem">📄</div>
+      <h3>Drop SRS Document Here</h3>
+      <p>Supports .txt — or paste your requirements below</p>
+      <input type="file" id="fileInput" accept=".txt">
+    </div>
+    <div>
+      <div class="panel-title" style="margin-bottom:10px">Requirements Text</div>
+      <textarea class="srs-textarea" id="srsText" placeholder="Paste your Software Requirements Specification here..."></textarea>
+    </div>
+    <div id="preprocessInfo" style="display:none">
+      <div class="panel-title" style="margin-bottom:9px">Preprocessing Results</div>
+      <div class="preprocess-info" id="preprocessBadges"></div>
+    </div>
+    <button class="analyze-btn" id="analyzeBtn" onclick="runAnalysis()">⚡ Analyze &amp; Generate UML</button>
+    <div id="loadingState" class="loading-overlay">
+      <div class="spinner"></div>
+      <div class="loading-step" id="loadingText">Preprocessing...</div>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div class="tabs">
+      <div class="tab active" id="tabBtn-analysis" onclick="switchTab('analysis')">Analysis</div>
+      <div class="tab" id="tabBtn-diagram" onclick="switchTab('diagram')">Diagram</div>
+      <div class="tab" id="tabBtn-code" onclick="switchTab('code')">PlantUML / XML</div>
+      <div class="tab" id="tabBtn-corrections" onclick="switchTab('corrections')">Corrections</div>
+    </div>
+
+    <div class="tab-content active" id="tab-analysis">
+      <div id="analysisEmpty" class="empty-state">
+        <div class="big-icon">🔬</div>
+        <p>Paste your SRS and click Analyze to see results</p>
+      </div>
+      <div id="analysisResults" style="display:none">
+        <div class="stats-grid" id="statsGrid"></div>
+        <div class="analysis-section">
+          <h4><span class="dot"></span> Semantic Tokens</h4>
+          <div class="semantic-tags" id="semTokens"></div>
+        </div>
+        <div class="analysis-section">
+          <h4><span class="dot" style="background:#4ecdc4"></span> Identified UML Components</h4>
+          <div id="entityCards"></div>
+        </div>
+        <div class="analysis-section">
+          <h4><span class="dot" style="background:#f7c948"></span> Classified Relationships</h4>
+          <div id="relItems"></div>
+        </div>
+        <div class="analysis-section">
+          <h4><span class="dot" style="background:#22d3a0"></span> Confidence Scores</h4>
+          <div id="confidenceMeters"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-diagram">
+      <div id="diagramEmpty" class="empty-state">
+        <div class="big-icon">📐</div>
+        <p>Run analysis to generate the UML class diagram</p>
+      </div>
+      <div id="diagramContent" style="display:none">
+        <div class="panel-title" style="margin-bottom:14px">UML Class Diagram</div>
+        <div id="diagramCanvas"></div>
+        <div class="export-row">
+          <button class="export-btn" onclick="exportSVG()">⬇ Export SVG</button>
+          <button class="export-btn" onclick="exportXML()">⬇ Export XML</button>
+          <button class="export-btn" onclick="exportPNG()">⬇ Export PNG</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-code">
+      <div id="codeEmpty" class="empty-state">
+        <div class="big-icon">💻</div>
+        <p>Run analysis to generate PlantUML and XML</p>
+      </div>
+      <div id="codeContent" style="display:none">
+        <div class="panel-title" style="margin-bottom:13px">PlantUML Code</div>
+        <div class="uml-code-block">
+          <button class="copy-btn" onclick="copyCode('plantuml')">Copy</button>
+          <div id="plantUMLText"></div>
+        </div>
+        <div class="panel-title" style="margin-bottom:13px;margin-top:20px">XML Format</div>
+        <div class="uml-code-block">
+          <button class="copy-btn" onclick="copyCode('xml')">Copy</button>
+          <div id="xmlText"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-corrections">
+      <div id="correctionsEmpty" class="empty-state">
+        <div class="big-icon">✏️</div>
+        <p>Run analysis first, then apply corrections here</p>
+      </div>
+      <div id="correctionsContent" style="display:none">
+        <div class="correction-panel">
+          <h4>🔧 Detected Issues</h4>
+          <div id="correctionItems"></div>
+        </div>
+        <div class="correction-panel">
+          <h4>✍️ Manual Override</h4>
+          <textarea class="feedback-input" id="manualFeedback" rows="3" placeholder="Describe changes: e.g. 'Add email to User', 'Change Order-Product to composition'..."></textarea>
+          <input type="text" class="feedback-input" id="addClass" placeholder="Add new class (e.g. ShoppingCart)">
+          <button class="apply-btn" onclick="applyCorrections()">⚡ Apply &amp; Regenerate</button>
+        </div>
+        <div class="correction-panel">
+          <h4>📊 Correction History</h4>
+          <div id="correctionHistory" style="color:var(--muted);font-size:0.8rem;font-family:'DM Mono',monospace;line-height:2">No corrections yet.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="notif" id="notif">✓ <span id="notifText">Done!</span></div>
+
+
+
+</body>
+</html>
